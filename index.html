@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Docket - Track Your Projects</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <button class="nav-toggle" id="navToggle" type="button" aria-label="Toggle navigation" aria-controls="headerMenu" aria-expanded="false">&#9776;</button>
+            <h1>Docket</h1>
+            <div class="header-menu" id="headerMenu">
+                <nav aria-label="Main navigation">
+                    <ul id="mainNav">
+                        <li><a href="#dashboard" class="nav-link active" data-view="dashboard">Dashboard</a></li>
+                        <li><a href="#completed" class="nav-link" data-view="completed">Completed</a></li>
+                    </ul>
+                </nav>
+                <div class="header-actions">
+                    <button type="button" class="header-btn" id="exportButton">Export JSON</button>
+                    <button type="button" class="header-btn" id="importButton">Import JSON</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="app-notice" id="appNotice" role="status" aria-live="polite" hidden>
+            <span id="appNoticeText"></span>
+            <button type="button" class="notice-close" id="appNoticeClose" aria-label="Dismiss notification">&times;</button>
+        </div>
+
+        <section id="dashboardView" aria-labelledby="dashboardHeading">
+            <div class="view-header">
+                <div>
+                    <h2 id="dashboardHeading">Your Projects</h2>
+                    <p class="summary" id="projectSummary"></p>
+                </div>
+                <button class="btn-primary" id="newProjectButton" type="button">+ New Project</button>
+            </div>
+
+            <div class="toolbar" id="projectToolbar" role="search" aria-label="Filter and sort projects">
+                <input type="search" id="searchInput" placeholder="Search projects, tags, or tasks..." aria-label="Search projects, tags, or tasks" autocomplete="off">
+                <select id="tagFilter" aria-label="Filter by tag">
+                    <option value="">All tags</option>
+                </select>
+                <select id="sortSelect" aria-label="Sort projects">
+                    <option value="default">Default order</option>
+                    <option value="due-asc">Due date (soonest)</option>
+                    <option value="due-desc">Due date (latest)</option>
+                    <option value="title-asc">Title (A&ndash;Z)</option>
+                    <option value="progress-desc">Progress (highest)</option>
+                </select>
+                <button type="button" class="btn-secondary" id="clearFiltersButton" hidden>Clear filters</button>
+            </div>
+
+            <div class="projects-grid" id="projectsContainer"></div>
+            <p class="empty-state" id="projectsEmpty" hidden>
+                No active projects yet. Click <strong>New Project</strong> to get started.
+            </p>
+        </section>
+
+        <section id="completedView" aria-labelledby="completedHeading" hidden>
+            <div class="view-header">
+                <div>
+                    <h2 id="completedHeading">Completed Projects</h2>
+                    <p class="summary" id="completedSummary"></p>
+                </div>
+            </div>
+
+            <div class="projects-grid" id="completedContainer"></div>
+            <p class="empty-state" id="completedEmpty" hidden>
+                No completed projects yet. Mark a project as complete from the dashboard.
+            </p>
+        </section>
+    </main>
+
+    <dialog class="dialog" id="projectDialog" aria-labelledby="projectDialogTitle">
+        <form class="dialog-body" id="projectForm" novalidate>
+            <div class="dialog-header">
+                <h2 id="projectDialogTitle">New Project</h2>
+                <button class="modal-close" type="button" data-close="projectDialog" aria-label="Close">&times;</button>
+            </div>
+
+            <div class="form-group">
+                <label for="projectTitle">Project title</label>
+                <input type="text" id="projectTitle" name="title" maxlength="120" autocomplete="off" required>
+            </div>
+
+            <div class="form-group">
+                <label for="projectDescription">Description</label>
+                <textarea id="projectDescription" name="description" maxlength="2000"></textarea>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="projectDueDate">Due date</label>
+                    <input type="date" id="projectDueDate" name="dueDate">
+                </div>
+                <div class="form-group">
+                    <label for="projectStatus">Status</label>
+                    <select id="projectStatus" name="status">
+                        <option value="active">Active</option>
+                        <option value="completed">Completed</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="projectTags">Tags</label>
+                <input type="text" id="projectTags" name="tags" placeholder="work, personal, idea" autocomplete="off">
+                <p class="form-hint">Separate tags with commas.</p>
+            </div>
+
+            <p class="form-error" id="projectError" role="alert"></p>
+
+            <div class="form-actions">
+                <button class="btn-info" type="button" data-close="projectDialog">Cancel</button>
+                <button class="btn-primary" type="submit">Save Project</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="dialog" id="taskDialog" aria-labelledby="taskDialogTitle">
+        <form class="dialog-body" id="taskForm" novalidate>
+            <div class="dialog-header">
+                <div>
+                    <h2 id="taskDialogTitle">Add Task</h2>
+                    <p class="form-hint" id="taskDialogProject"></p>
+                </div>
+                <button class="modal-close" type="button" data-close="taskDialog" aria-label="Close">&times;</button>
+            </div>
+
+            <div class="form-group">
+                <label for="taskTitle">Task title</label>
+                <input type="text" id="taskTitle" name="title" maxlength="160" autocomplete="off" required>
+            </div>
+
+            <fieldset class="form-group dependency-field">
+                <legend>Depends on</legend>
+                <div class="dependency-list" id="taskDependencies"></div>
+                <p class="form-hint" id="taskDependencyHint"></p>
+            </fieldset>
+
+            <p class="form-error" id="taskError" role="alert"></p>
+
+            <div class="form-actions">
+                <button class="btn-info" type="button" data-close="taskDialog">Cancel</button>
+                <button class="btn-primary" id="taskSubmitButton" type="submit">Add Task</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="dialog" id="deleteDialog" aria-labelledby="deleteDialogTitle">
+        <form class="dialog-body" id="deleteForm" novalidate>
+            <div class="dialog-header">
+                <h2 id="deleteDialogTitle">Delete Project</h2>
+                <button class="modal-close" type="button" data-close="deleteDialog" aria-label="Close">&times;</button>
+            </div>
+
+            <p>
+                This will permanently delete <strong id="deleteProjectTitle"></strong>
+                and all of its tasks.
+            </p>
+
+            <div class="form-group delete-confirm-group">
+                <label for="deleteConfirmInput">Type the project title to confirm</label>
+                <input type="text" id="deleteConfirmInput" autocomplete="off">
+            </div>
+
+            <p class="form-error" id="deleteError" role="alert"></p>
+
+            <div class="form-actions">
+                <button class="btn-info" type="button" data-close="deleteDialog">Cancel</button>
+                <button class="btn-danger" id="confirmDeleteButton" type="submit" disabled>Delete Project</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="dialog" id="deleteTaskDialog" aria-labelledby="deleteTaskDialogTitle">
+        <form class="dialog-body" id="deleteTaskForm" novalidate>
+            <div class="dialog-header">
+                <h2 id="deleteTaskDialogTitle">Delete Task</h2>
+                <button class="modal-close" type="button" data-close="deleteTaskDialog" aria-label="Close">&times;</button>
+            </div>
+
+            <p>
+                Delete the task <strong id="deleteTaskTitle"></strong>?
+            </p>
+
+            <p class="dialog-warning" id="deleteTaskDependents" hidden></p>
+
+            <div class="form-actions">
+                <button class="btn-info" type="button" data-close="deleteTaskDialog">Cancel</button>
+                <button class="btn-danger" id="confirmDeleteTaskButton" type="submit">Delete Task</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="dialog" id="importDialog" aria-labelledby="importDialogTitle">
+        <form class="dialog-body" id="importForm" novalidate>
+            <div class="dialog-header">
+                <h2 id="importDialogTitle">Import Projects</h2>
+                <button class="modal-close" type="button" data-close="importDialog" aria-label="Close">&times;</button>
+            </div>
+
+            <div class="form-group">
+                <label for="importFile">Backup JSON file</label>
+                <input type="file" id="importFile" accept="application/json,.json">
+            </div>
+
+            <p class="import-preview" id="importPreview" hidden></p>
+
+            <fieldset class="form-group import-mode-field">
+                <legend>Import mode</legend>
+                <div class="import-mode-options">
+                    <label class="import-mode-option">
+                        <input type="radio" name="importMode" value="merge" checked>
+                        <span>Merge with existing projects</span>
+                    </label>
+                    <label class="import-mode-option">
+                        <input type="radio" name="importMode" value="replace">
+                        <span>Replace all existing projects</span>
+                    </label>
+                </div>
+            </fieldset>
+
+            <p class="form-error" id="importError" role="alert"></p>
+
+            <div class="form-actions">
+                <button class="btn-info" type="button" data-close="importDialog">Cancel</button>
+                <button class="btn-primary" id="confirmImportButton" type="submit" disabled>Import Projects</button>
+            </div>
+        </form>
+    </dialog>
+
+    <template id="projectTemplate">
+        <article class="project-card">
+            <div class="project-header">
+                <div>
+                    <h3 class="project-title"></h3>
+                    <p class="project-date"></p>
+                </div>
+                <div class="project-header-actions">
+                    <span class="badge"></span>
+                    <button type="button" class="collapse-toggle" data-action="toggle-collapse"
+                        aria-expanded="true" aria-label="Collapse project" title="Collapse project">&#9662;</button>
+                </div>
+            </div>
+
+            <div class="project-body">
+                <p class="project-description"></p>
+                <div class="project-tags"></div>
+
+                <div class="task-section">
+                    <div class="task-header">
+                        <span class="task-heading">Tasks</span>
+                        <span class="task-count"></span>
+                    </div>
+                    <ul class="task-list"></ul>
+                    <p class="task-empty">No tasks yet.</p>
+                </div>
+
+                <div class="progress" role="progressbar" aria-label="Task progress" aria-valuemin="0" aria-valuemax="100">
+                    <span></span>
+                </div>
+
+                <div class="project-actions">
+                    <button type="button" class="btn-info" data-action="add-task">Add Task</button>
+                    <button type="button" class="btn-warning" data-action="edit">Edit</button>
+                    <button type="button" class="btn-success" data-action="toggle-complete"></button>
+                    <button type="button" class="btn-danger" data-action="delete">Delete</button>
+                </div>
+            </div>
+        </article>
+    </template>
+
+    <template id="taskTemplate">
+        <li class="task-item">
+            <input type="checkbox" class="task-checkbox" data-action="toggle-task">
+            <div class="task-body">
+                <span class="task-text"></span>
+                <span class="task-dependencies"></span>
+            </div>
+            <button type="button" class="icon-btn edit-task" data-action="edit-task" title="Edit task" aria-label="Edit task">&#9998;</button>
+            <button type="button" class="icon-btn" data-action="delete-task" title="Delete task" aria-label="Delete task">&times;</button>
+        </li>
+    </template>
+
+    <script type="module" src="/js/app.js"></script>
+</body>
+</html>
